@@ -6,8 +6,9 @@
 //! let store = Store::new(Postgres::connect(config)?);
 //! ```
 //!
-//! A save is one transaction. Programs that change the same records take
-//! turns, and a save whose answer was lost is never sent again.
+//! Each save is one transaction. Programs that change the same records take
+//! turns. If the connection breaks before the database confirms a save, the
+//! library does not send it again, because it may already have been saved.
 //!
 //! The whole library is proved not to panic.
 
