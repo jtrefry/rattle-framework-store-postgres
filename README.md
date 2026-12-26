@@ -29,32 +29,15 @@ For an app that runs on several machines, or already has a database. The app use
 #![dialect(Rust)]
 #![never_panics]
 
-use std::env;
 use std::io;
 use std::process::ExitCode;
-use std::time::Duration;
 
 use postgres::Config;
 use store::{Folder, Store};
 use store_postgres::Postgres;
 
-fn setting(name: &str) -> io::Result<String> {
-    env::var(name).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, format!("set {name}")))
-}
-
 fn run() -> io::Result<i64> {
-    let store = Store::new(Postgres::connect(Config {
-        host: setting("PGHOST")?,
-        port: 5432,
-        user: setting("PGUSER")?,
-        password: setting("PGPASSWORD")?,
-        database: setting("PGDATABASE")?,
-        timeout: Duration::from_secs(5),
-        // Only for a database on this computer or on a private network: there
-        // is no TLS, and these would show the password on the way.
-        allow_cleartext: false,
-        allow_md5: false,
-    })?);
+    let store = Store::new(Postgres::connect(Config::from_env()?)?);
     let runs = Folder::root().folder("counts")?.key("runs")?;
     store.change(|change| {
         let next = change.get::<i64>(&runs)?.unwrap_or(0).saturating_add(1);
@@ -94,11 +77,17 @@ What you do with the records is in [rattle-store](https://github.com/jtrefry/rat
 - **It is never sent twice.** When a connection breaks before the answer comes, the save may have worked. So you get an error, and not a second save.
 - **A connection that broke while nobody used it is replaced**, so the app goes on after the database restarts.
 
-The tests cut the connections of a busy program every few milliseconds. No answered save is lost, none is saved twice, and none is there by half.
+The tests cut the connections of a busy program many times a second. No answered save is lost, none is saved twice, and none is there by half.
 
 ## Use it in your app
 
-Add this to `MODULE.bazel`, and `@rattle_store_postgres//:store_postgres` to the `deps` in `BUILD.bazel`:
+In an app that [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) started, this is all:
+
+```sh
+python3 libs/rattle-framework/scripts/app.py add store-postgres
+```
+
+In any other, add this to `MODULE.bazel`, and `@rattle_store_postgres//:store_postgres` to the `deps` in `BUILD.bazel`:
 
 ```
 bazel_dep(name = "rattle_store_postgres")
