@@ -16,14 +16,24 @@
 </p>
 
 <p align="center">
-  <a href="#an-example">Example</a> · <a href="#what-is-in-it">What is in it</a> · <a href="#what-a-save-does">What a save does</a> · <a href="#use-it-in-your-app">Use it</a> · <a href="https://github.com/jtrefry/rattle-framework">The whole family</a>
+  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#add-it-to-your-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
 </p>
 
-For an app that runs on several machines, or already has a database. The app uses it through [rattle-store](https://github.com/jtrefry/rattle-store), so moving from files changes one line.
+## The design
 
-**Building an app?** Start one level up, where more is done for you: [rattle-web](https://github.com/jtrefry/rattle-web) for websites and web apps, or [rattle-tiny-api](https://github.com/jtrefry/rattle-tiny-api) for JSON APIs. They are frameworks for building with AI, where the compiler checks the work, and this library is one of the parts that you can add.
+Records are rows in one PostgreSQL table. Your app reads and writes them through [rattle-store](https://github.com/jtrefry/rattle-store), and this library turns each change into one database transaction.
+
+**Building an app?** Start with a framework: [rattle-web](https://github.com/jtrefry/rattle-web) for websites, or [rattle-tiny-api](https://github.com/jtrefry/rattle-tiny-api) for JSON APIs. You can add this library to either one.
+
+## Why it is built this way
+
+Use it if your app runs on more than one server, or if you already have a PostgreSQL database. All the servers can then share the same data safely.
+
+It is a separate library so that apps that keep their data in files do not include a PostgreSQL client. Your code looks the same in both cases, so you can start with files and switch later.
 
 ## An example
+
+This program counts how many times it has run.
 
 ```rust
 #![dialect(Rust)]
@@ -60,34 +70,38 @@ fn main() -> ExitCode {
 }
 ```
 
-CI builds this program on every change, and the compiler proves that it cannot panic.
+`Config::from_env()` reads the usual PostgreSQL settings from the environment: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` and `PGDATABASE`. CI builds this program on every change, and the compiler proves that it cannot panic.
 
-## What is in it
+## What is included
 
-| Part | What for |
+| Name | What it does |
 |---|---|
-| `Postgres::connect(config)` | Your records in the table `records`, which it makes if needed. It opens up to 8 connections, when they are needed |
-| `Postgres::open(config, table, most)` | The same with your own table and limit. All your programs together must stay below the database's own limit |
+| `Postgres::connect(config)` | Connects, and keeps records in a table named `records`. It creates the table if needed, and opens up to 8 connections |
+| `Postgres::open(config, table, most)` | The same, with your own table name and your own limit on connections |
 
-What you do with the records is in [rattle-store](https://github.com/jtrefry/rattle-store). `Config` is from [rattle-postgres](https://github.com/jtrefry/rattle-postgres). For your own tables and your own SQL, use that library directly, in the same database if you like.
+Your database also has a limit on connections. Make sure that all your servers together stay below it.
 
-## What a save does
+If you want your own tables and your own SQL, use [rattle-postgres](https://github.com/jtrefry/rattle-postgres) directly. Both can use the same database.
 
-- **It is one transaction.** Several servers can use the same database: those that change the same records take turns, and others do not wait.
-- **It is never sent twice.** When a connection breaks before the answer comes, the save may have worked. So you get an error, and not a second save.
-- **A connection that broke while nobody used it is replaced**, so the app goes on after the database restarts.
+## What happens when things go wrong
 
-The tests cut the connections of a busy program many times a second. No answered save is lost, none is saved twice, and none is there by half.
+- **Two servers change the same record at once:** they take turns. Servers that work on other records do not have to wait.
+- **The connection breaks during a save:** you get an error. The library does not send the save again, because the database may already have received it, and then it would be saved twice.
+- **The database restarts:** the library notices that its connections are closed and opens new ones.
 
-## Use it in your app
+We test this by cutting the connections of a busy program many times a second. No saved data was lost, saved twice or half saved.
 
-In an app that [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) started, this is all:
+## Add it to your app
+
+If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), run this in the app's folder:
 
 ```sh
 python3 libs/rattle-framework/scripts/app.py add store-postgres
 ```
 
-In any other, add this to `MODULE.bazel`, and `@rattle_store_postgres//:store_postgres` to the `deps` in `BUILD.bazel`:
+It also adds any other libraries that this one needs.
+
+If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_store_postgres//:store_postgres` to the `deps` in `BUILD.bazel`:
 
 ```
 bazel_dep(name = "rattle_store_postgres")
@@ -97,26 +111,25 @@ local_path_override(
 )
 ```
 
-Rattle has no package registry, so an app names the folder of each library it uses. It needs `rattle-base`, `rattle-crypto`, `rattle-json`, `rattle-postgres` and `rattle-store` the same way.
+Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-base`, `rattle-crypto`, `rattle-json`, `rattle-postgres` and `rattle-store` in the same way.
 
-## See the family in a live game
+## See it in a real game
 
 [![A hiker on a forest path at a coiled golden rattlesnake, with a red ring that shows how far it can bite.](https://raw.githubusercontent.com/jtrefry/rattle-trail/main/docs/images/trail.jpg)](https://rattletrail.com)
 
 **[Play Rattle Trail now](https://rattletrail.com)**, free in your browser. It is a multiplayer 3D game, and the showcase for the whole family. The game keeps its records in files. This library is for apps that need a database. The [game's code](https://github.com/jtrefry/rattle-trail) is open too.
 
-## Read this before you ship
+## Before you use it in production
 
-- **Rattle is a research preview.** Anthropic says it is not security audited and should not be used in production. The same goes for this library.
-- **What is proved:** memory safety, and that no function here can panic, whatever it is given. The rest is tested, not proved. Rattle's [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) says what its proofs rest on.
-- **Running out of memory** still ends the process.
-- **There is no TLS.** The password is safe on the way, but the records are not. Keep the database on the same computer or on a private network.
+- **Rattle is a research preview.** Anthropic says that it has not been security audited and should not be used in production. The same is true of this library.
+- **Know what the proof covers.** The compiler proves that this library is memory safe and can never panic. It does not prove that the library does the right thing. We use tests for that. [Rattle's threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explains what the proofs assume.
+- **Running out of memory** still stops the program.
 
-## The family
+## More
 
-This library is one of many small ones, each with one job, so that an app carries only what it uses. It is built on [rattle-store](https://github.com/jtrefry/rattle-store), [rattle-postgres](https://github.com/jtrefry/rattle-postgres) and [rattle-base](https://github.com/jtrefry/rattle-base). [rattle-framework](https://github.com/jtrefry/rattle-framework) has [the goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md), and [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md).
+This is one of the small libraries that make up [rattle-framework](https://github.com/jtrefry/rattle-framework). Its documentation explains [the goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md), [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md), and [every feature you can use today](https://github.com/jtrefry/rattle-framework/blob/main/docs/features.md).
 
-To work on this library, start with [AGENTS.md](AGENTS.md), and test with `bazel test //...` on x86-64 Linux.
+To work on this library, start with [AGENTS.md](AGENTS.md). Run the tests with `bazel test //...` on x86-64 Linux.
 
 The snake at the top is Glowcap. It was drawn with the tools of [Rattle Trail](https://github.com/jtrefry/rattle-trail), and is not in the game yet.
 
