@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-store-postgres: Keep your data in PostgreSQL. Your code stays the same. The picture is of Glowcap, a green rattlesnake among glowing mushrooms.">
+  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-framework-store-postgres: Keep your data in PostgreSQL. Your code stays the same. The picture is of Glowcap, a green rattlesnake among glowing mushrooms.">
 </p>
 
-<h1 align="center">rattle-store-postgres</h1>
+<h1 align="center">rattle-framework-store-postgres</h1>
 
 <p align="center">
   <b>Keeps the data of your <a href="https://github.com/anthropics/rattle">Rattle</a> app in PostgreSQL, so that several servers can share it.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/jtrefry/rattle-store-postgres/actions/workflows/test.yml"><img src="https://github.com/jtrefry/rattle-store-postgres/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="https://github.com/jtrefry/rattle-framework-store-postgres/actions/workflows/test.yml"><img src="https://github.com/jtrefry/rattle-framework-store-postgres/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
   <img src="https://img.shields.io/badge/never_panics-proved-12a071" alt="Never panics: proved">
   <img src="https://img.shields.io/badge/status-research_preview-orange" alt="Status: research preview">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
@@ -21,9 +21,9 @@
 
 ## The design
 
-Records are rows in one PostgreSQL table. Your app reads and writes them through [rattle-store](https://github.com/jtrefry/rattle-store), and this library turns each change into one database transaction.
+Records are rows in one PostgreSQL table. Your app reads and writes them through [rattle-framework-store](https://github.com/jtrefry/rattle-framework-store), and this library turns each change into one database transaction.
 
-**Building an app?** Start with a framework: [rattle-web](https://github.com/jtrefry/rattle-web) for websites, or [rattle-tiny-api](https://github.com/jtrefry/rattle-tiny-api) for JSON APIs. You can add this library to either one.
+**Building an app?** Start with a framework: [rattle-framework-web](https://github.com/jtrefry/rattle-framework-web) for websites, or [rattle-framework-api](https://github.com/jtrefry/rattle-framework-api) for JSON APIs. You can add this library to either one.
 
 ## Why it is built this way
 
@@ -81,7 +81,7 @@ fn main() -> ExitCode {
 
 Your database also has a limit on connections. Make sure that all your servers together stay below it.
 
-If you want your own tables and your own SQL, use [rattle-postgres](https://github.com/jtrefry/rattle-postgres) directly. Both can use the same database.
+If you want your own tables and your own SQL, use [rattle-framework-postgres](https://github.com/jtrefry/rattle-framework-postgres) directly. Both can use the same database.
 
 ## What happens when things go wrong
 
@@ -107,11 +107,11 @@ If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_fra
 bazel_dep(name = "rattle_framework_store_postgres")
 local_path_override(
     module_name = "rattle_framework_store_postgres",
-    path = "../rattle-store-postgres",
+    path = "../rattle-framework-store-postgres",
 )
 ```
 
-Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-base`, `rattle-crypto`, `rattle-json`, `rattle-postgres` and `rattle-store` in the same way.
+Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-framework-base`, `rattle-framework-crypto`, `rattle-framework-json`, `rattle-framework-postgres` and `rattle-framework-store` in the same way.
 
 ## See it in a real game
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-//! Keeps the records of a `rattle-store` in PostgreSQL.
+//! Keeps the records of a `rattle-framework-store` in PostgreSQL.
 //!
 //! ```rust
 //! let store = Store::new(Postgres::connect(config)?);
