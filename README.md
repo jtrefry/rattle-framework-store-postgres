@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-store-postgres: Records in PostgreSQL. The same code as with files. The picture is of Glowcap, a green rattlesnake among glowing mushrooms.">
+  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-store-postgres: Keep your data in PostgreSQL. Your code stays the same. The picture is of Glowcap, a green rattlesnake among glowing mushrooms.">
 </p>
 
 <h1 align="center">rattle-store-postgres</h1>
 
 <p align="center">
-  <b>Records in PostgreSQL for <a href="https://github.com/anthropics/rattle">Rattle</a>, through the same store as records in files.</b>
+  <b>Keeps the data of your <a href="https://github.com/anthropics/rattle">Rattle</a> app in PostgreSQL, so that several servers can share it.</b>
 </p>
 
 <p align="center">
