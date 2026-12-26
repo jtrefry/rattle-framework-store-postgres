@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MIT
+
+//! Keeps the records of a `rattle-store` in PostgreSQL.
+//!
+//! ```rust
+//! let store = Store::new(Postgres::connect(config)?);
+//! ```
+//!
+//! A save is one transaction. Programs that change the same records take
+//! turns, and a save whose answer was lost is never sent again.
+//!
+//! The whole library is proved not to panic.
+
+#![dialect(Rust)]
+#![never_panics]
+
+mod pool;
+mod records;
+
+pub use records::Postgres;
+
+#[cfg(test)]
+mod tests;

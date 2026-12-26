@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: MIT
+
+//! Connections that threads share.
+
+use std::io;
+
+use base::Watched;
+use postgres::{Client, Config, Error};
+
+pub struct Pool {
+    config: Config,
+    spare: Watched<Spare>,
+}
+
+struct Spare {
+    /// Open connections that nobody uses now.
+    idle: Vec<Client>,
+    /// How many more may be opened.
+    unopened: usize,
+}
+
+pub fn to_io(error: Error) -> io::Error {
+    match error {
+        Error::Io(error) => error,
+        other => io::Error::new(io::ErrorKind::Other, format!("{other}")),
+    }
+}
+
+impl Pool {
+    /// At most `most` connections, opened when they are first needed.
+    pub fn new(config: Config, most: usize) -> Pool {
+        Pool { config, spare: Watched::new(Spare { idle: Vec::new(), unopened: most.max(1) }) }
+    }
+
+    /// Run `first` and then `rest` on one connection, and wait for one if all
+    /// are in use.
+    ///
+    /// An idle connection may have broken long ago. If `first` finds that out,
+    /// it runs again on another. So it must do no harm twice. `rest` never
+    /// runs again: it may have worked, with only its answer lost.
+    ///
+    /// After any error the connection is closed, which ends its transaction.
+    pub fn with<A, T, F, R>(&self, first: F, rest: R) -> io::Result<T>
+    where
+        F: Fn(&mut Client) -> Result<A, Error>,
+        R: FnOnce(&mut Client, A) -> Result<T, Error>,
+    {
+        let idle = self.spare.wait_for(|spare| match spare.idle.pop() {
+            Some(client) => Some(Some(client)),
+            None => match spare.unopened.checked_sub(1) {
+                Some(fewer) => {
+                    spare.unopened = fewer;
+                    Some(None)
+                }
+                None => None,
+            },
+        });
+        let mut kept = None;
+        let answer = self.run(idle, first, rest, &mut kept);
+        self.spare.change(|spare| match kept {
+            Some(client) => spare.idle.push(client),
+            None => spare.unopened = spare.unopened.saturating_add(1),
+        });
+        answer.map_err(to_io)
+    }
+
+    /// `kept` gets the connection if it can be used again.
+    fn run<A, T, F, R>(&self, idle: Option<Client>, first: F, rest: R, kept: &mut Option<Client>) -> Result<T, Error>
+    where
+        F: Fn(&mut Client) -> Result<A, Error>,
+        R: FnOnce(&mut Client, A) -> Result<T, Error>,
+    {
+        let mut ready = None;
+        if let Some(mut client) = idle {
+            match first(&mut client) {
+                Ok(begun) => ready = Some((client, begun)),
+                Err(Error::Io(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        let (mut client, begun) = match ready {
+            Some(ready) => ready,
+            None => {
+                let mut client = Client::connect(&self.config)?;
+                let begun = first(&mut client)?;
+                (client, begun)
+            }
+        };
+        let answer = rest(&mut client, begun)?;
+        *kept = Some(client);
+        Ok(answer)
+    }
+}
