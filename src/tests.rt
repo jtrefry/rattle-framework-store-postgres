@@ -104,7 +104,7 @@ fn it_does_what_storage_must() {
     check(&Postgres::connect(config()).unwrap(), &space).unwrap();
 }
 
-/// A table that `rattle-tiny-api` made before there was this library.
+/// A table that `rattle-framework-api` made before there was this library.
 #[test]
 fn an_older_table_goes_on_and_tables_do_not_mix() {
     let mut admin = Client::connect(&config()).unwrap();
