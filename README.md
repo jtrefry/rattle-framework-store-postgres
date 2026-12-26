@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-store-postgres: Records in PostgreSQL. The same code as with files. The picture is of Glowcap, a green rattlesnake among glowing mushrooms.">
+</p>
+
 <h1 align="center">rattle-store-postgres</h1>
 
 <p align="center">
@@ -77,5 +81,7 @@ For your own tables and your own SQL, use [rattle-postgres](https://github.com/j
 This library is one of many small ones, each with one job, so that an app carries only what it uses. It will be built on `rattle-store`, `rattle-postgres`, `rattle-base`. [rattle-framework](https://github.com/jtrefry/rattle-framework) has [the goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md), and [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md).
 
 To work on this library, start with [AGENTS.md](AGENTS.md).
+
+The snake at the top is Glowcap. It was drawn with the tools of [Rattle Trail](https://github.com/jtrefry/rattle-trail), and is not in the game yet.
 
 MIT License. See [LICENSE](LICENSE). An independent project, not affiliated with Anthropic.
