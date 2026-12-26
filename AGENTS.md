@@ -2,7 +2,9 @@
 
 - **Before you change anything, read the [framework goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md) and [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md).** If a change works against them, stop and raise it.
 - Follow the [rules for every library](https://github.com/jtrefry/rattle-framework/blob/main/AGENTS.md).
-- This library is planned. Its place in the order of work, and its design, are in [the plan](https://github.com/jtrefry/rattle-framework/blob/main/docs/plan.md).
 - Its one job: records in PostgreSQL. Anything else belongs in another library.
 - It may be built on `rattle-store`, `rattle-postgres`, `rattle-base`, and nothing else.
-- When the first code lands, update `README.md`, and [the features](https://github.com/jtrefry/rattle-framework/blob/main/docs/features.md) in `rattle-framework`.
+- The tests need PostgreSQL at 127.0.0.1:5432, with a user, password and database that are all `tiny`. The user must be allowed to create a database.
+- Never run a save again after its first statement has worked. The answer may be all that was lost.
+- `README.md` shows `examples/visits.rt`. CI fails if they differ.
+- A change is done when `bazel test //...` passes on Linux.

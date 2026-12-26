@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MIT
+
+//! Counts how often it has run, in the database that `PGHOST` and the other
+//! usual settings name.
+
+#![dialect(Rust)]
+#![never_panics]
+
+use std::env;
+use std::io;
+use std::process::ExitCode;
+use std::time::Duration;
+
+use postgres::Config;
+use store::{Folder, Store};
+use store_postgres::Postgres;
+
+fn setting(name: &str) -> io::Result<String> {
+    env::var(name).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, format!("set {name}")))
+}
+
+fn run() -> io::Result<i64> {
+    let store = Store::new(Postgres::connect(Config {
+        host: setting("PGHOST")?,
+        port: 5432,
+        user: setting("PGUSER")?,
+        password: setting("PGPASSWORD")?,
+        database: setting("PGDATABASE")?,
+        timeout: Duration::from_secs(5),
+        // Only for a database on this computer or on a private network: there
+        // is no TLS, and these would show the password on the way.
+        allow_cleartext: false,
+        allow_md5: false,
+    })?);
+    let runs = Folder::root().folder("counts")?.key("runs")?;
+    store.change(|change| {
+        let next = change.get::<i64>(&runs)?.unwrap_or(0).saturating_add(1);
+        change.put(&runs, &next)?;
+        Ok(next)
+    })
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(count) => {
+            base::print(&format!("run {count}\n"));
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            base::log(&format!("{error}"));
+            ExitCode::FAILURE
+        }
+    }
+}

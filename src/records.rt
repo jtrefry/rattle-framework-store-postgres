@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MIT
+
+//! One row for each record.
+
+use std::io;
+
+use postgres::{Client, Config, Error, Row};
+use store::{Folder, Key, Storage};
+
+use crate::pool::Pool;
+
+/// How many connections one [`Postgres`] opens at most.
+const CONNECTIONS: usize = 8;
+
+/// Records in one table of a database.
+pub struct Postgres {
+    pool: Pool,
+    /// A plain name, as [`is_table`] checks, so it is safe in SQL.
+    table: String,
+}
+
+/// Whether `name` is a lowercase letter or `_`, and then letters, digits or `_`.
+fn is_table(name: &str) -> bool {
+    let plain = |byte: u8| byte.is_ascii_lowercase() || byte == b'_';
+    name.len() <= 40 && name.bytes().next().is_some_and(plain) && name.bytes().all(|byte| plain(byte) || byte.is_ascii_digit())
+}
+
+fn pair(row: Row) -> Option<(String, String)> {
+    let mut values = row.values.into_iter();
+    Some((values.next()??, values.next()??))
+}
+
+/// The text of the record at `path`.
+fn body(client: &mut Client, table: &str, path: &str) -> Result<Option<String>, Error> {
+    let rows = client.query_params(&format!("SELECT id, body FROM {table} WHERE id = $1"), &[path])?;
+    Ok(rows.into_iter().next().and_then(pair).map(|(_, body)| body))
+}
+
+/// Begin a transaction in which each statement sees what was saved before it,
+/// whatever the database's own setting is. [`Storage::save`] relies on that:
+/// it reads after it has waited for its locks.
+fn begin(client: &mut Client) -> Result<(), Error> {
+    client.query("BEGIN ISOLATION LEVEL READ COMMITTED").map(|_| ())
+}
+
+/// Wait until no other transaction has this record, there or not. The end of
+/// the transaction gives it back.
+fn lock(client: &mut Client, table: &str, path: &str) -> Result<(), Error> {
+    let name = format!("{table} {path}");
+    client.query_params("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", &[&name]).map(|_| ())
+}
+
+impl Postgres {
+    /// Connect, and keep the records in the table `records`. It is made if it
+    /// is missing. Up to 8 connections are opened, when they are needed.
+    pub fn connect(config: Config) -> io::Result<Postgres> {
+        Postgres::open(config, "records", CONNECTIONS)
+    }
+
+    /// Like [`connect`](Postgres::connect), with a table of your own and at
+    /// most `most` connections. The name has lowercase letters, digits and
+    /// `_`. All programs together must stay below the database's own limit.
+    pub fn open(config: Config, table: &str, most: usize) -> io::Result<Postgres> {
+        if !is_table(table) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "a table's name has lowercase letters, digits and _"));
+        }
+        let pool = Pool::new(config, most);
+        pool.with(begin, |client, ()| {
+            // Two programs that make the same table at once get an error, so
+            // they take turns. No record has an empty path.
+            lock(client, table, "")?;
+            client.query(&format!("CREATE TABLE IF NOT EXISTS {table} (id TEXT PRIMARY KEY, body TEXT NOT NULL)"))?;
+            client.query(&format!("CREATE INDEX IF NOT EXISTS {table}_in_order ON {table} (id COLLATE \"C\")"))?;
+            client.query("COMMIT").map(|_| ())
+        })?;
+        Ok(Postgres { pool, table: table.to_string() })
+    }
+}
+
+impl Storage for Postgres {
+    fn load(&self, key: &Key) -> io::Result<Option<String>> {
+        self.pool.with(|client| body(client, &self.table, key.path()), |_, found| Ok(found))
+    }
+
+    fn list(&self, folder: &Folder, after: &str, limit: usize) -> io::Result<Vec<(String, String)>> {
+        let start = folder.path();
+        let after = format!("{start}{after}");
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX).to_string();
+        // A `0` comes right after a `/`, so the index finds the folder's end.
+        let end = match start.strip_suffix('/') {
+            Some(name) => format!("{name}0"),
+            None => "~".to_string(),
+        };
+        // `COLLATE "C"` is the order of bytes, whatever the database's language.
+        let sql = format!(
+            "SELECT substr(id, length($1) + 1), body FROM {} \
+             WHERE id COLLATE \"C\" > $2 AND id COLLATE \"C\" < $3 AND strpos(substr(id, length($1) + 1), '/') = 0 \
+             ORDER BY id COLLATE \"C\" LIMIT $4::bigint",
+            self.table
+        );
+        let rows = self.pool.with(
+            |client| client.query_params(&sql, &[start, after.as_str(), end.as_str(), limit.as_str()]),
+            |_, rows| Ok(rows),
+        )?;
+        Ok(rows.into_iter().filter_map(pair).collect())
+    }
+
+    fn save(&self, read: &[(Key, Option<String>)], writes: &[(Key, Option<String>)]) -> io::Result<bool> {
+        let mut paths: Vec<&str> = read.iter().chain(writes.iter()).map(|(key, _)| key.path()).collect();
+        // Always in the same order, so two saves never wait for each other.
+        paths.sort_unstable();
+        paths.dedup();
+        let table = self.table.as_str();
+        let insert = format!("INSERT INTO {table} (id, body) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET body = EXCLUDED.body");
+        let delete = format!("DELETE FROM {table} WHERE id = $1");
+        self.pool.with(begin, |client, ()| {
+            for path in paths.iter() {
+                lock(client, table, path)?;
+            }
+            for (key, text) in read.iter() {
+                if body(client, table, key.path())? != *text {
+                    client.query("ROLLBACK")?;
+                    return Ok(false);
+                }
+            }
+            for (key, text) in writes.iter() {
+                match text {
+                    Some(text) => client.query_params(&insert, &[key.path(), text.as_str()])?,
+                    None => client.query_params(&delete, &[key.path()])?,
+                };
+            }
+            client.query("COMMIT")?;
+            Ok(true)
+        })
+    }
+}

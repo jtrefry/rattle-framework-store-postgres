@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: MIT
+
+//! These need a real database at 127.0.0.1:5432, whose user, password and name
+//! are all `tiny`. They only touch records in folders that start with `test-`.
+
+use std::io::{self, Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
+
+use base::Mutex;
+use postgres::{Client, Config};
+use store::{check, Folder, Store};
+
+use crate::Postgres;
+
+fn config() -> Config {
+    Config {
+        host: "127.0.0.1".to_string(),
+        port: 5432,
+        user: "tiny".to_string(),
+        password: "tiny".to_string(),
+        database: "tiny".to_string(),
+        timeout: Duration::from_secs(10),
+        allow_cleartext: false,
+        allow_md5: false,
+    }
+}
+
+/// An empty folder.
+fn space(name: &str) -> Folder {
+    Postgres::connect(config()).unwrap();
+    let mut admin = Client::connect(&config()).unwrap();
+    admin.query_params("DELETE FROM records WHERE starts_with(id, $1)", &[&format!("{name}/")]).unwrap();
+    Folder::root().folder(name).unwrap()
+}
+
+/// A way to the database that a test can cut.
+struct Wire {
+    config: Config,
+    open: Arc<Mutex<Vec<TcpStream>>>,
+}
+
+fn copy(mut from: TcpStream, mut to: TcpStream) {
+    let mut bytes = [0u8; 4096];
+    while let Ok(count) = from.read(&mut bytes) {
+        if count == 0 || to.write_all(&bytes[..count]).is_err() {
+            break;
+        }
+    }
+    let _ = to.shutdown(Shutdown::Both);
+}
+
+impl Wire {
+    fn new() -> Wire {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut config = config();
+        config.port = listener.local_addr().unwrap().port();
+        let open = Arc::new(Mutex::new(Vec::new()));
+        let wire = Wire { config, open: open.clone() };
+        thread::spawn(move || loop {
+            let Ok((near, _)) = listener.accept() else { return };
+            let far = TcpStream::connect("127.0.0.1:5432").unwrap();
+            open.lock().push(near.try_clone().unwrap());
+            open.lock().push(far.try_clone().unwrap());
+            let (near_too, far_too) = (near.try_clone().unwrap(), far.try_clone().unwrap());
+            thread::spawn(move || copy(near, far));
+            thread::spawn(move || copy(far_too, near_too));
+        });
+        wire
+    }
+
+    /// Cut every connection, and say how many there were.
+    fn cut(&self) -> usize {
+        let all = std::mem::take(&mut *self.open.lock());
+        for each in all.iter() {
+            let _ = each.shutdown(Shutdown::Both);
+        }
+        all.len() / 2
+    }
+}
+
+fn count(store: &Store<Postgres>, space: &Folder, names: &[&str]) -> io::Result<()> {
+    store.change(|change| {
+        for name in names {
+            let key = space.key(name)?;
+            let next = change.get::<i64>(&key)?.unwrap_or(0) + 1;
+            change.put(&key, &next)?;
+        }
+        Ok(())
+    })
+}
+
+fn counted(space: &Folder, name: &str) -> i64 {
+    let store = Store::new(Postgres::connect(config()).unwrap());
+    store.get::<i64>(&space.key(name).unwrap()).unwrap().unwrap()
+}
+
+#[test]
+fn it_does_what_storage_must() {
+    let space = space("test-check");
+    check(&Postgres::connect(config()).unwrap(), &space).unwrap();
+}
+
+/// A table that `rattle-tiny-api` made before there was this library.
+#[test]
+fn an_older_table_goes_on_and_tables_do_not_mix() {
+    let mut admin = Client::connect(&config()).unwrap();
+    admin.query("DROP TABLE IF EXISTS test_older").unwrap();
+    admin.query("CREATE TABLE test_older (id TEXT PRIMARY KEY, body TEXT NOT NULL)").unwrap();
+    admin.query("INSERT INTO test_older VALUES ('ana-1', '7'), ('Ben', '8')").unwrap();
+    let store = Store::new(Postgres::open(config(), "test_older", 1).unwrap());
+    let root = Folder::root();
+    assert_eq!(store.list::<i64>(&root, "", 9).unwrap(), [("Ben".to_string(), 8), ("ana-1".to_string(), 7)]);
+    count(&store, &root, &["ana-1"]).unwrap();
+    assert_eq!(store.get::<i64>(&root.key("ana-1").unwrap()).unwrap(), Some(8));
+    let other = Store::new(Postgres::connect(config()).unwrap());
+    assert_eq!(other.get::<i64>(&root.key("ana-1").unwrap()).unwrap(), None);
+    admin.query("DROP TABLE test_older").unwrap();
+    for name in ["", "2a", "A", "a b", "a;b", "a'b", "\u{e9}"] {
+        assert_eq!(Postgres::open(config(), name, 1).err().unwrap().kind(), io::ErrorKind::InvalidInput, "{name:?}");
+    }
+}
+
+#[test]
+fn many_programs_can_make_the_table_at_once() {
+    let mut admin = Client::connect(&config()).unwrap();
+    for _ in 0..3 {
+        admin.query("DROP DATABASE IF EXISTS test_making WITH (FORCE)").unwrap();
+        admin.query("CREATE DATABASE test_making").unwrap();
+        let all: Vec<_> = (0..8)
+            .map(|_| {
+                thread::spawn(|| {
+                    let mut new = config();
+                    new.database = "test_making".to_string();
+                    Postgres::connect(new).map(|_| ())
+                })
+            })
+            .collect();
+        for each in all {
+            each.join().unwrap().unwrap();
+        }
+    }
+    admin.query("DROP DATABASE test_making WITH (FORCE)").unwrap();
+}
+
+/// More threads than connections, in two programs, on records that they share.
+#[test]
+fn threads_and_programs_take_turns() {
+    let space = space("test-turns");
+    let wires = [Wire::new(), Wire::new()];
+    let programs: Vec<Arc<Store<Postgres>>> =
+        wires.iter().map(|wire| Arc::new(Store::new(Postgres::open(wire.config.clone(), "records", 3).unwrap()))).collect();
+    let threads: Vec<_> = (0..12)
+        .map(|index: usize| {
+            let (store, space) = (programs[index % 2].clone(), space.clone());
+            thread::spawn(move || {
+                for _ in 0..20 {
+                    // Named in both orders, so that locks in the order of use would block.
+                    count(&store, &space, if index % 3 == 0 { &["a", "b"] } else { &["b", "a"] }).unwrap();
+                }
+            })
+        })
+        .collect();
+    for each in threads {
+        each.join().unwrap();
+    }
+    assert_eq!((counted(&space, "a"), counted(&space, "b")), (240, 240));
+    for wire in wires.iter() {
+        let opened = wire.cut();
+        assert!((2..=3).contains(&opened), "{opened} connections for one program");
+    }
+}
+
+/// A database that restarts closes every connection. The next call must work.
+#[test]
+fn connections_that_broke_while_idle_are_replaced() {
+    let space = space("test-idle");
+    let wire = Wire::new();
+    let store = Store::new(Postgres::open(wire.config.clone(), "records", 2).unwrap());
+    for turn in 1..=5i64 {
+        count(&store, &space, &["a"]).unwrap();
+        assert!(wire.cut() > 0);
+        assert_eq!(store.get::<i64>(&space.key("a").unwrap()).unwrap(), Some(turn));
+        assert!(wire.cut() > 0);
+    }
+}
+
+/// A save that answered is there. One that failed is there whole or not at
+/// all, and nothing is ever saved twice.
+#[test]
+fn cut_connections_lose_no_answered_save() {
+    let space = space("test-cut");
+    let wire = Wire::new();
+    let store = Arc::new(Store::new(Postgres::open(wire.config.clone(), "records", 4).unwrap()));
+    let (right, wrong) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    let threads: Vec<_> = (0..6)
+        .map(|_| {
+            let (store, space, right, wrong) = (store.clone(), space.clone(), right.clone(), wrong.clone());
+            thread::spawn(move || {
+                for _ in 0..100 {
+                    let saved = count(&store, &space, &["a", "b"]);
+                    if saved.is_ok() { &right } else { &wrong }.fetch_add(1, Ordering::Relaxed);
+                }
+            })
+        })
+        .collect();
+    while threads.iter().any(|each| !each.is_finished()) {
+        thread::sleep(Duration::from_millis(70));
+        wire.cut();
+    }
+    for each in threads {
+        each.join().unwrap();
+    }
+    let (right, wrong) = (right.load(Ordering::Relaxed) as i64, wrong.load(Ordering::Relaxed) as i64);
+    let (a, b) = (counted(&space, "a"), counted(&space, "b"));
+    println!("{right} answered, {wrong} failed, {a} saved");
+    assert_eq!(a, b, "half a save");
+    assert!(right > 100 && wrong > 10, "{right} answered, {wrong} failed: too few to tell");
+    assert!(right <= a && a <= right + wrong, "{right} answered, {wrong} failed, {a} saved");
+}
