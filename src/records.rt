@@ -12,6 +12,11 @@ use crate::pool::Pool;
 /// How many connections one [`Postgres`] opens at most.
 const CONNECTIONS: usize = 8;
 
+/// The most bytes that the JSON of one record may have. The database sends it
+/// back in one message with its name, and `postgres` reads messages of up to
+/// 8 MiB.
+const MOST_BYTES: usize = 8 * 1024 * 1024 - 1024;
+
 /// Records in one table of a database.
 pub struct Postgres {
     pool: Pool,
@@ -106,6 +111,9 @@ impl Storage for Postgres {
     }
 
     fn save(&self, read: &[(Key, Option<String>)], writes: &[(Key, Option<String>)]) -> io::Result<bool> {
+        if writes.iter().any(|(_, text)| text.as_ref().is_some_and(|text| text.len() > MOST_BYTES)) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "a record is longer than 8 MiB"));
+        }
         let mut paths: Vec<&str> = read.iter().chain(writes.iter()).map(|(key, _)| key.path()).collect();
         // Always in the same order, so two saves never wait for each other.
         paths.sort_unstable();
