@@ -245,3 +245,16 @@ fn cut_connections_lose_no_answered_save() {
     assert!(right > 100 && wrong > 10, "{right} answered, {wrong} failed: too few to tell");
     assert!(right <= a && a <= right + wrong, "{right} answered, {wrong} failed, {a} saved");
 }
+
+#[test]
+fn a_record_that_could_not_be_read_again_is_not_saved() {
+    let space = space("test-long");
+    let store = Store::new(Postgres::connect(config()).unwrap());
+    let key = space.key("a").unwrap();
+    let save = |length: usize| store.change(|change| change.put(&key, &"a".repeat(length)));
+    save(8_000_000).unwrap();
+    assert_eq!(save(9_000_000).unwrap_err().kind(), io::ErrorKind::InvalidInput);
+    // The one from before is still there, and so is the folder.
+    assert_eq!(store.get::<String>(&key).unwrap().unwrap().len(), 8_000_000);
+    assert_eq!(store.list::<String>(&space, "", 9).unwrap().len(), 1);
+}

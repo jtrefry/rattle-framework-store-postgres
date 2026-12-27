@@ -87,6 +87,7 @@ If you want your own tables and your own SQL, use [rattle-framework-postgres](ht
 
 - **Two servers change the same record at once:** they take turns. Servers that work on other records do not have to wait.
 - **The connection breaks during a save:** you get an error. The library does not send the save again, because the database may already have received it, and then it would be saved twice.
+- **A record is longer than 8 MiB as JSON:** you get an error, and nothing is saved. The library could not read such a record again.
 - **The database restarts:** the library notices that its connections are closed and opens new ones.
 
 We test this by cutting the connections of a busy program many times a second. No saved data was lost, saved twice or half saved.
