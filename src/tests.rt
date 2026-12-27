@@ -122,6 +122,10 @@ fn an_older_table_goes_on_and_tables_do_not_mix() {
     let index = admin.query("SELECT indexdef FROM pg_indexes WHERE indexname = 'test_older_in_order'").unwrap();
     assert!(index[0].values[0].as_deref().unwrap().contains("COLLATE \"C\""), "{index:?}");
     admin.query("DROP TABLE test_older").unwrap();
+    // The longest name that is allowed, and names that are not.
+    let long = "a".repeat(40);
+    assert!(Postgres::open(config(), &long, 1).is_ok());
+    admin.query(&format!("DROP TABLE {long}")).unwrap();
     for name in ["", "2a", "A", "a b", "a;b", "a'b", "\u{e9}", &"a".repeat(41)] {
         assert_eq!(Postgres::open(config(), name, 1).err().unwrap().kind(), io::ErrorKind::InvalidInput, "{name:?}");
     }
