@@ -25,7 +25,8 @@ jobs:
           --health-cmd "pg_isready -U tiny" --health-interval 2s
           --health-timeout 2s --health-retries 30
     steps:
-      - name: Check out rattle-framework-store-postgres
+      - &check-out-rattle-framework-store-postgres
+        name: Check out rattle-framework-store-postgres
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Check that we put no copyright notice of our own on anything
@@ -43,7 +44,11 @@ jobs:
       - name: Check that the pinned libraries fit together
         uses: jtrefry/rattle-framework/.github/actions/pins@6abcb45cec0ce00c3cde805b44c1ed9312b967dd
 
-      - name: Check out Rattle
+      - name: Check that every sample in the documentation is in a program
+        uses: jtrefry/rattle-framework/.github/actions/samples@a929a5139a327f7d38c5b4f2060429bafd141668
+
+      - &check-out-rattle
+        name: Check out Rattle
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: anthropics/rattle
@@ -52,42 +57,48 @@ jobs:
 
       # Libraries are pinned to commits on their main branches. Move them all
       # together with ../rattle-framework/scripts/pins.py update.
-      - name: Check out rattle-framework-base
+      - &check-out-rattle-framework-base
+        name: Check out rattle-framework-base
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: jtrefry/rattle-framework-base
           ref: 84a1e1347095d6d0e53de8f77291ebbcbdc37283
           path: rattle-framework-base
 
-      - name: Check out rattle-framework-crypto
+      - &check-out-rattle-framework-crypto
+        name: Check out rattle-framework-crypto
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: jtrefry/rattle-framework-crypto
           ref: 8e8a3a9028dc949b0dbf3e640219c2bf258b57a8
           path: rattle-framework-crypto
 
-      - name: Check out rattle-framework-json
+      - &check-out-rattle-framework-json
+        name: Check out rattle-framework-json
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: jtrefry/rattle-framework-json
           ref: 341c3969211cd83d4351b62b4eda62f4863cc83c
           path: rattle-framework-json
 
-      - name: Check out rattle-framework-postgres
+      - &check-out-rattle-framework-postgres
+        name: Check out rattle-framework-postgres
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: jtrefry/rattle-framework-postgres
           ref: 9776da382564b26d14b00af0ece153d004ccf57d
           path: rattle-framework-postgres
 
-      - name: Check out rattle-framework-store
+      - &check-out-rattle-framework-store
+        name: Check out rattle-framework-store
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: jtrefry/rattle-framework-store
           ref: a931b854878a6fbc72d440ace0ff93ed6aef3acb
           path: rattle-framework-store
 
-      - name: Install Bazelisk
+      - &install-bazelisk
+        name: Install Bazelisk
         env:
           BAZELISK_SHA256: fd8fdff418a1758887520fa42da7e6ae39aefc788cf5e7f7bb8db6934d279fc4
         run: |
@@ -98,7 +109,8 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
           "$HOME/bin/bazel" --version
 
-      - name: Install the prebuilt compiler
+      - &install-the-prebuilt-compiler
+        name: Install the prebuilt compiler
         env:
           COMPILER_SHA256: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
         run: |
@@ -108,10 +120,45 @@ jobs:
           echo "${COMPILER_SHA256}  rattle-src/rattle/build/rattle" | sha256sum -c
           chmod +x rattle-src/rattle/build/rattle
 
-      - name: Lay out sibling clones
+      - &lay-out-sibling-clones
+        name: Lay out sibling clones
         run: |
           mv rattle-src ../rattle
           for lib in base crypto json postgres store; do mv "rattle-framework-$lib" ../; done
 
       - name: Test
         run: bazel test //... --test_output=errors
+
+  # The oldest and the newest PostgreSQL. The job above has proved the library,
+  # so this one only tests it.
+  versions:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [14, 18]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_USER: tiny
+          POSTGRES_PASSWORD: tiny
+          POSTGRES_DB: tiny
+        ports: ["127.0.0.1:5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tiny" --health-interval 2s
+          --health-timeout 2s --health-retries 30
+    steps:
+      - *check-out-rattle-framework-store-postgres
+      - *check-out-rattle
+      - *check-out-rattle-framework-base
+      - *check-out-rattle-framework-crypto
+      - *check-out-rattle-framework-json
+      - *check-out-rattle-framework-postgres
+      - *check-out-rattle-framework-store
+      - *install-bazelisk
+      - *install-the-prebuilt-compiler
+      - *lay-out-sibling-clones
+
+      - name: Test
+        run: bazel test //... --build_tests_only --test_output=errors

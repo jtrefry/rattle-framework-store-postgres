@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use base::Mutex;
 use postgres::{Client, Config};
-use store::{check, Folder, Store};
+use store::{check, Folder, Storage, Store};
 
 use crate::Postgres;
 
@@ -118,8 +118,11 @@ fn an_older_table_goes_on_and_tables_do_not_mix() {
     assert_eq!(store.get::<i64>(&root.key("ana-1").unwrap()).unwrap(), Some(8));
     let other = Store::new(Postgres::connect(config()).unwrap());
     assert_eq!(other.get::<i64>(&root.key("ana-1").unwrap()).unwrap(), None);
+    // Reading a folder in order needs this, or a large table is slow.
+    let index = admin.query("SELECT indexdef FROM pg_indexes WHERE indexname = 'test_older_in_order'").unwrap();
+    assert!(index[0].values[0].as_deref().unwrap().contains("COLLATE \"C\""), "{index:?}");
     admin.query("DROP TABLE test_older").unwrap();
-    for name in ["", "2a", "A", "a b", "a;b", "a'b", "\u{e9}"] {
+    for name in ["", "2a", "A", "a b", "a;b", "a'b", "\u{e9}", &"a".repeat(41)] {
         assert_eq!(Postgres::open(config(), name, 1).err().unwrap().kind(), io::ErrorKind::InvalidInput, "{name:?}");
     }
 }
@@ -144,6 +147,21 @@ fn many_programs_can_make_the_table_at_once() {
         }
     }
     admin.query("DROP DATABASE test_making WITH (FORCE)").unwrap();
+}
+
+/// A save that is refused because a record changed gives back its locks at
+/// once. If it kept them, the next save would wait until it gave up.
+#[test]
+fn a_refused_save_holds_up_nobody() {
+    let key = space("test-refused").key("a").unwrap();
+    let mut hasty = config();
+    hasty.timeout = Duration::from_secs(3);
+    let (one, two) = (Postgres::open(config(), "records", 1).unwrap(), Postgres::open(hasty, "records", 1).unwrap());
+    let to = |text: &str| Some(text.to_string());
+    assert!(one.save(&[], &[(key.clone(), to("1"))]).unwrap());
+    assert!(!one.save(&[(key.clone(), to("0"))], &[(key.clone(), to("2"))]).unwrap());
+    assert!(two.save(&[(key.clone(), to("1"))], &[(key.clone(), to("3"))]).unwrap());
+    assert_eq!(one.load(&key).unwrap(), to("3"));
 }
 
 /// More threads than connections, in two programs, on records that they share.
