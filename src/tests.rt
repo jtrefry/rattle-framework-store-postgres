@@ -8,7 +8,7 @@ use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base::Mutex;
 use postgres::{Client, Config};
@@ -218,11 +218,13 @@ fn cut_connections_lose_no_answered_save() {
     let wire = Wire::new();
     let store = Arc::new(Store::new(Postgres::open(wire.config.clone(), "records", 4).unwrap()));
     let (right, wrong) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    let begun = Instant::now();
     let threads: Vec<_> = (0..6)
         .map(|_| {
             let (store, space, right, wrong) = (store.clone(), space.clone(), right.clone(), wrong.clone());
             thread::spawn(move || {
-                for _ in 0..100 {
+                // A fixed number of saves could be done before enough of them were cut.
+                while (right.load(Ordering::Relaxed) <= 300 || wrong.load(Ordering::Relaxed) <= 20) && begun.elapsed() < Duration::from_secs(20) {
                     let saved = count(&store, &space, &["a", "b"]);
                     if saved.is_ok() { &right } else { &wrong }.fetch_add(1, Ordering::Relaxed);
                 }
