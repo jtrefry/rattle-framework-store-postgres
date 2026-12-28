@@ -94,15 +94,21 @@ We test this by cutting the connections of a busy program many times a second. N
 
 ## Add it to your app
 
-If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), run this in the app's folder:
+You can add this library with the framework script, or you can add it by hand. The script is the usual path for an app that [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) created. The hand path is for an app that you set up yourself.
+
+### How do I add it with the script?
+
+The script already knows which libraries belong together. Run this in the app's folder:
 
 ```sh
 python3 libs/rattle-framework/scripts/app.py add store-postgres
 ```
 
-It also adds any other libraries that this one needs.
+The script also adds any other libraries that this one needs.
 
-If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_framework_store_postgres//:store_postgres` to the `deps` in `BUILD.bazel`:
+### How do I add it by hand?
+
+Clone this library next to the other libraries your app uses. This library's module is `rattle_framework_store_postgres`. Add this to `MODULE.bazel`, and add `@rattle_framework_store_postgres//:store_postgres` to the `deps` in `BUILD.bazel`:
 
 ```
 bazel_dep(name = "rattle_framework_store_postgres")
@@ -112,7 +118,7 @@ local_path_override(
 )
 ```
 
-For a hand-built app, [Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) has the shared clone and registry instructions. This library's module is `rattle_framework_store_postgres`. Add entries for `rattle-framework-base`, `rattle-framework-crypto`, `rattle-framework-json`, `rattle-framework-postgres` and `rattle-framework-store` in the same way.
+Add entries for `rattle-framework-base`, `rattle-framework-crypto`, `rattle-framework-json`, `rattle-framework-postgres` and `rattle-framework-store` in the same way. [Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) has the shared instructions for cloning a library and for the unofficial community registry.
 
 ## See it in a real game
 
