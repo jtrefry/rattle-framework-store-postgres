@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#add-it-to-your-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
+  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#how-do-i-add-this-library-to-my-app">How do I add this library to my app?</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
 </p>
 
 ## The design
@@ -92,7 +92,7 @@ If you want your own tables and your own SQL, use [rattle-framework-postgres](ht
 
 We test this by cutting the connections of a busy program many times a second. No saved data was lost, saved twice or half saved.
 
-## Add it to your app
+## How do I add this library to my app?
 
 You can add this library with the framework script, or you can add it by hand. The script is the usual path for an app that [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) created. The hand path is for an app that you set up yourself.
 
