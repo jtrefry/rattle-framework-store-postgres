@@ -28,7 +28,10 @@ rattle_test(
 rattle_binary(
     name = "visits",
     const_eval = True,
+    # What an app has: the files in proofs/ and specs/ are about this library.
+    proofs = ["//examples/common:proofs/Lib.antt"],
     root = "examples/visits.rt",
+    specs = [],
     srcs = ["examples/visits.rt"],
     deps = [
         ":store_postgres",

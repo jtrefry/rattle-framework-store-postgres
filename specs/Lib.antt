@@ -1,0 +1,23 @@
+-- SPDX-License-Identifier: MIT
+
+from Prim.Native.Nat use ℕ, ◌≤◌
+from Rattle.core.specs.Text.Char use is_ascii_digit, is_ascii_lowercase
+from RattleLanguage.Options use all
+from native.Bool use eqb
+from native.List use length
+from std.Bool use Bool, true, ◌||◌
+from std.List use List, ◌∷◌
+from std.Path use ◌≡◌
+
+-- A lowercase letter or `_`.
+abbrev pub is_first : ℕ → Bool
+is_first byte = is_ascii_lowercase byte || eqb byte 95
+
+abbrev pub is_other : ℕ → Bool
+is_other byte = is_first byte || is_ascii_digit byte
+
+-- What a table may be called. Nothing in such a name can end it in SQL.
+abbrev pub IsTable : List ℕ → Type 0
+IsTable name =
+    (length name ≤ 40) × ((first : ℕ) × (rest : List ℕ) × (name ≡ first ∷ rest) × (is_first first ≡ true))
+    × (all is_other name ≡ true)

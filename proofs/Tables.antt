@@ -1,0 +1,50 @@
+-- SPDX-License-Identifier: MIT
+
+from RattleGenerated.Prelude use ThisTarget
+mod Tables {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Lemmas.Traits.Listing use all_pass, items
+use Rattle.store_postgres.crate.needs {𝓁} as needs
+from Rattle.store_postgres.specs use IsTable, is_first, is_other
+from RattleLanguage.Options use all
+from native.List use drop, length, lengths
+from std.Bool use true
+from std.List use List, ◌∷◌
+from std.Logic use inl, inr, ◌↔◌
+from std.Path use ◌≡◌
+
+abbrev Begins : List ℕ → Type 0
+Begins name = (first : ℕ) × (rest : List ℕ) × (name ≡ first ∷ rest) × (is_first first ≡ true)
+
+pub records-is_table-returns : needs.records-is_table-returns-goal
+records-is_table-returns k =
+    let name = k.args.name.now in
+    let begins : (k.if-len-ge1.begins ≡ true) ↔ Begins name =
+      elim k.if-len-ge1.branch [
+        | inl way ↦
+            let first = way.element-value.value in
+            let starts : name ≡ first ∷ drop 1 name = grind only (way.element-value.starts, k.as_bytes.ensures.same) in
+            let same : (k.if-len-ge1.begins ≡ true) ↔ (is_first first ≡ true) =
+              grind (way.begins-is, way.is_ascii_lowercase.ensures.value, way.after-if-is_ascii_lowercase.branch) in
+            (λ begin. (first, drop 1 name, starts, same.0 begin),
+              λ (other, rest, is, good). same.1 (grind only (starts, is, good)))
+        | inr way ↦
+            (λ claim. absurd (cc only (claim, way.begins-is)),
+              λ (_, _, is, _). absurd (grind only (lengths, is, k.as_bytes.ensures.same, way.if-len-ge1.is)))
+      ] in
+    elim k.after-if-begins.branch [
+      | inl way ↦
+          let each = all_pass {test = is_other} way.all.ensures.value (items way.bytes.ensures.value) grind in
+          (λ _. (grind (way.len.ensures.value, way.if-len-le40.is), begins.0 way.if-begins.is, grind (each, way.if-all.is)),
+            λ _. way.value-is)
+      | inr way ↦
+          let refused : IsTable name → ⊥ = λ (short, first, every).
+            elim way.not-then-begins.branch [
+              | inl other ↦ absurd (cc only (begins.1 first, other.if-begins.is))
+              | inr (inl long) ↦ absurd (grind (short, long.len.ensures.value, long.if-len-le40.is))
+              | inr (inr other) ↦
+                  let each = all_pass {test = is_other} other.all.ensures.value (items other.bytes.ensures.value) grind in
+                  absurd (grind (each, every, other.if-all.is))
+            ] in
+          (λ claim. absurd (cc only (claim, way.value-is)), λ good. absurd (refused good))
+    ]
