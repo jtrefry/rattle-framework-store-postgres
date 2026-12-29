@@ -25,9 +25,18 @@ pub struct Postgres {
 }
 
 /// Whether `name` is a lowercase letter or `_`, and then letters, digits or `_`.
-fn is_table(name: &str) -> bool {
-    let plain = |byte: u8| byte.is_ascii_lowercase() || byte == b'_';
-    name.len() <= 40 && name.bytes().next().is_some_and(plain) && name.bytes().all(|byte| plain(byte) || byte.is_ascii_digit())
+fn is_table(name: &str) -> bool
+    ensures { result ≡ true ↔ specs.IsTable name.now }
+{
+    let begins = match name.as_bytes() {
+        [first, ..] => first.is_ascii_lowercase() || *first == b'_',
+        [] => false,
+    };
+    begins
+        && name.len() <= 40
+        && name.bytes().all(|byte| -> bool ensures { result ≡ specs.is_other byte } {
+            byte.is_ascii_lowercase() || byte == b'_' || byte.is_ascii_digit()
+        })
 }
 
 fn pair(row: Row) -> Option<(String, String)> {
@@ -65,7 +74,9 @@ impl Postgres {
     /// Like [`connect`](Postgres::connect), with a table of your own and at
     /// most `most` connections. The name has lowercase letters, digits and
     /// `_`. All programs together must stay below the database's own limit.
-    pub fn open(config: Config, table: &str, most: usize) -> io::Result<Postgres> {
+    pub fn open(config: Config, table: &str, most: usize) -> io::Result<Postgres>
+        ensures { elim result [ Ok records ↦ (records.table ≡ table.now) × specs.IsTable table.now | Err _ ↦ ⊤ ] }
+    {
         if !is_table(table) {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "a table's name has lowercase letters, digits and _"));
         }
