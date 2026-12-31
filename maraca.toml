@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "rattle_framework_store_postgres"
+crate_name = "store_postgres"
+version = "0.4.0"
+edition = "2026"
+kind = "lib"
+description = "Keeps your Rattle app's data in PostgreSQL so several servers can share it (mirror of jtrefry/rattle-framework-store-postgres)."
+license = "MIT"
+repository = "https://github.com/jtrefry/rattle-framework-store-postgres"
+keywords = ["framework", "verified", "store", "postgres"]
+const_eval = true
+unproved_tests = ["tests"]
+
+[toolchain]
+rattle = "0.1.0"
+require_proved = true
+
+[dependencies]
+rattle_framework_base = "0.4.0"
+rattle_framework_postgres = "0.4.0"
+rattle_framework_store = "0.4.0"
