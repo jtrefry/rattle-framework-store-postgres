@@ -27,7 +27,7 @@ jobs:
     steps:
       - &check-out-rattle-framework-store-postgres
         name: Check out rattle-framework-store-postgres
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check that we put no copyright notice of our own on anything
         run: |
@@ -49,7 +49,7 @@ jobs:
 
       - &check-out-rattle
         name: Check out Rattle
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: anthropics/rattle
           ref: 3237c1496bb7566637d2bacf51c67d8c984d4e56
@@ -59,7 +59,7 @@ jobs:
       # together with ../rattle-framework/scripts/pins.py update.
       - &check-out-rattle-framework-base
         name: Check out rattle-framework-base
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-base
           ref: 84a1e1347095d6d0e53de8f77291ebbcbdc37283
@@ -67,7 +67,7 @@ jobs:
 
       - &check-out-rattle-framework-crypto
         name: Check out rattle-framework-crypto
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-crypto
           ref: 8e8a3a9028dc949b0dbf3e640219c2bf258b57a8
@@ -75,7 +75,7 @@ jobs:
 
       - &check-out-rattle-framework-json
         name: Check out rattle-framework-json
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-json
           ref: 341c3969211cd83d4351b62b4eda62f4863cc83c
@@ -83,7 +83,7 @@ jobs:
 
       - &check-out-rattle-framework-postgres
         name: Check out rattle-framework-postgres
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-postgres
           ref: 9776da382564b26d14b00af0ece153d004ccf57d
@@ -91,7 +91,7 @@ jobs:
 
       - &check-out-rattle-framework-store
         name: Check out rattle-framework-store
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-store
           ref: a931b854878a6fbc72d440ace0ff93ed6aef3acb
