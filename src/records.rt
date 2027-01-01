@@ -25,7 +25,8 @@ pub struct Postgres {
 }
 
 /// Whether `name` is a lowercase letter or `_`, and then letters, digits or `_`.
-fn is_table(name: &str) -> bool
+#[total]
+pub fn is_table(name: &str) -> bool
     ensures { result ≡ true ↔ specs.IsTable name.now }
 {
     let begins = match name.as_bytes() {
