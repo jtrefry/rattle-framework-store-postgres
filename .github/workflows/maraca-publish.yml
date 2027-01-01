@@ -43,35 +43,35 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-base
-          ref: 84a1e1347095d6d0e53de8f77291ebbcbdc37283
+          ref: 3a9eba6d715879d4fe6b9fad07f72dfbec2e0922
           path: rattle-framework-base
 
       - name: Check out rattle-framework-crypto
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-crypto
-          ref: 8e8a3a9028dc949b0dbf3e640219c2bf258b57a8
+          ref: 321e43728276be4836b30cc6f876a1f37ea651e4
           path: rattle-framework-crypto
 
       - name: Check out rattle-framework-json
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-json
-          ref: 341c3969211cd83d4351b62b4eda62f4863cc83c
+          ref: 20d283f32a3c1b2bad3478e6bb71a2efd4f47c5d
           path: rattle-framework-json
 
       - name: Check out rattle-framework-postgres
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-postgres
-          ref: 9776da382564b26d14b00af0ece153d004ccf57d
+          ref: addc708265f1596e8ed02a99216bb2c6e9c6c2ce
           path: rattle-framework-postgres
 
       - name: Check out rattle-framework-store
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-store
-          ref: a931b854878a6fbc72d440ace0ff93ed6aef3acb
+          ref: a4c7eb060e919eab2dd4e9700f3b26c60f341a82
           path: rattle-framework-store
 
       - name: Install Bazelisk

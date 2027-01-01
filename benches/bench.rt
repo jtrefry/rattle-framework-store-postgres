@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: MIT
+
+//! How long the main functions take. `maraca bench` builds and runs this
+//! program, and reads the lines that it prints:
+//! `BENCH <function> <nanoseconds for one call> <MB per second>`.
+
+#![dialect(Rust)]
+
+use std::hint::black_box;
+use std::time::Instant;
+
+use postgres::Config;
+use store::{Folder, Store};
+use store_postgres::Postgres;
+
+const ROUNDS: u32 = 7;
+
+/// The fastest of some rounds, since everything else on the computer can only
+/// make a round slower.
+fn measure(name: &str, calls: u32, bytes: usize, work: impl Fn()) {
+    let mut best = f64::MAX;
+    for _ in 0..ROUNDS {
+        let start = Instant::now();
+        for _ in 0..calls {
+            work();
+        }
+        let each = start.elapsed().as_nanos() as f64 / calls as f64;
+        if each < best {
+            best = each;
+        }
+    }
+    println!("BENCH {name} {best:.1} {:.1}", bytes as f64 * 1000.0 / best);
+}
+
+// It needs a database, which `PGHOST` and the other usual settings name. The
+// records are in a table of their own, `bench`.
+fn main() {
+    let Ok(config) = Config::from_env() else {
+        eprintln!("set PGHOST, PGUSER, PGPASSWORD and PGDATABASE");
+        return;
+    };
+    let (Ok(records), Ok(folder)) = (Postgres::open(config, "bench", 2), Folder::root().folder("notes")) else {
+        eprintln!("the database does not answer");
+        return;
+    };
+    let Ok(key) = folder.key("one") else {
+        return;
+    };
+    let store = Store::new(records);
+    let text = "Feed the snakes at noon. ".repeat(40);
+    measure("put", 50, text.len(), || {
+        black_box(store.change(|change| change.put(&key, black_box(&text))).is_ok());
+    });
+    measure("get", 200, text.len(), || {
+        black_box(store.get::<String>(black_box(&key)).is_ok());
+    });
+    measure("list", 200, text.len(), || {
+        black_box(store.list::<String>(&folder, "", 100).is_ok());
+    });
+}
