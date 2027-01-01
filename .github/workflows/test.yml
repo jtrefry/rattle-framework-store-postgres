@@ -62,7 +62,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-base
-          ref: 3a9eba6d715879d4fe6b9fad07f72dfbec2e0922
+          ref: 52fd32a277ea76a1b3ae07ff72ddd19a372f2687
           path: rattle-framework-base
 
       - &check-out-rattle-framework-crypto
@@ -70,7 +70,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-crypto
-          ref: 321e43728276be4836b30cc6f876a1f37ea651e4
+          ref: acd6c589485490a8c8d21bfcf667a3bdd4b8c2b4
           path: rattle-framework-crypto
 
       - &check-out-rattle-framework-json
@@ -78,7 +78,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-json
-          ref: 20d283f32a3c1b2bad3478e6bb71a2efd4f47c5d
+          ref: c0229a67ed20053a33c68236e3fff8296d052341
           path: rattle-framework-json
 
       - &check-out-rattle-framework-postgres
@@ -86,7 +86,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-postgres
-          ref: addc708265f1596e8ed02a99216bb2c6e9c6c2ce
+          ref: ec083d725942035576f90be504a43fdf0ff4f270
           path: rattle-framework-postgres
 
       - &check-out-rattle-framework-store
@@ -94,7 +94,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jtrefry/rattle-framework-store
-          ref: a4c7eb060e919eab2dd4e9700f3b26c60f341a82
+          ref: fb51d626b111828553b7bc6c9596ba710ea37017
           path: rattle-framework-store
 
       - &install-bazelisk
